@@ -14,21 +14,21 @@ document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible' && battery) keepScreenOn();
 });
 
+// Tell the server what we see. Also says "I am still alive" every 15 seconds.
 function report() {
-  const s = loadState();
-  const now = Date.now();
-  s.detectorSeenAt = now;            // "I am still alive"
-  applyPower(s, battery.charging, now);
-  saveState(s);
   show();
+  act('power', { on: battery.charging }).then(function () {
+    $('detInfo').textContent = 'Battery ' + Math.round(battery.level * 100) + '% · sent ' +
+      new Date().toLocaleTimeString() + (ONLINE ? '' : ' (test mode)');
+  }, function (e) {
+    $('detInfo').textContent = '⚠️ Could not send, will try again: ' + e.message;
+  });
 }
 
 function show() {
   const on = battery.charging;
   $('detState').textContent = on ? '⚡ Current ON' : '⛔ Current OFF';
   $('detState').className = 'huge ' + (on ? 'on' : 'off');
-  $('detInfo').textContent = 'Battery ' + Math.round(battery.level * 100) + '% · last report ' +
-    new Date().toLocaleTimeString();
 }
 
 $('detStart').onclick = async function () {

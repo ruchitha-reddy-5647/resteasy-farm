@@ -33,8 +33,10 @@ const TEXT = {
 };
 const VOICE_LANG = { hi: 'hi-IN', te: 'te-IN', en: 'en-IN' };
 
-let state = loadState();
-let lastLogId = state.logSeq || 0;   // don't replay old alarms on page load
+let state = emptyState();
+let loaded = false;      // first load: don't replay old alarms
+let lastLogId = 0;
+let tickPending = false;
 let soundOn = false;
 let audioCtx = null;
 let alarmLoop = null;
@@ -74,15 +76,28 @@ function message(entry, lang) {
 
 // ---------- changing the state ----------
 
-function update(fn) {
-  state = loadState();
-  fn(state, Date.now());
-  saveState(state);
+async function update(action, args) {
+  try {
+    state = await act(action, args);
+    setNetError(null);
+  } catch (e) {
+    setNetError(e);
+  }
   checkLogs();
   render(true);
 }
 
+function setNetError(e) {
+  if (e) $('netInfo').textContent = '⚠️ Cannot reach the server. Check the internet. (' + e.message + ')';
+  else $('netInfo').textContent = ONLINE ? '' : '🧪 Test mode: saved only in this browser.';
+}
+
 function checkLogs() {
+  if (!loaded) {
+    loaded = true;
+    lastLogId = state.logSeq || 0;
+    return;
+  }
   const fresh = state.log.filter(function (e) { return e.id > lastLogId && !e.quiet; });
   lastLogId = state.logSeq || 0;
   if (fresh.length) raiseAlarm(fresh[fresh.length - 1]);
@@ -166,7 +181,7 @@ $('enableSound').onclick = function () {
 
 function render(force) {
   const s = state;
-  const now = Date.now();
+  const now = serverNow();
   const pending = s.fields.some(function (f) { return !f.done; });
 
   // Status pills
@@ -271,14 +286,14 @@ function renderPlan(now) {
 
 // ---------- buttons ----------
 
-$('btnMotorOn').onclick = function () { update(startMotor); };
-$('btnMotorOff').onclick = function () { update(stopMotor); };
-$('btnMoved').onclick = function () { update(movedWater); };
-$('simOn').onclick = function () { update(function (s, now) { applyPower(s, true, now); }); };
-$('simOff').onclick = function () { update(function (s, now) { applyPower(s, false, now); }); };
+$('btnMotorOn').onclick = function () { update('startMotor'); };
+$('btnMotorOff').onclick = function () { update('stopMotor'); };
+$('btnMoved').onclick = function () { update('movedWater'); };
+$('simOn').onclick = function () { update('testPower', { on: true }); };
+$('simOff').onclick = function () { update('testPower', { on: false }); };
 
 $('btnReset').onclick = function () {
-  if (confirm('Fill all field times back up for a new night?')) update(resetNight);
+  if (confirm('Fill all field times back up for a new night?')) update('resetNight');
 };
 
 $('addForm').onsubmit = function (e) {
@@ -286,14 +301,14 @@ $('addForm').onsubmit = function (e) {
   const name = $('fieldName').value.trim();
   const minutes = parseFloat($('fieldMin').value);
   if (!name || !(minutes > 0)) return;
-  update(function (s) { addField(s, name, minutes); });
+  update('addField', { name: name, minutes: minutes });
   $('fieldName').value = '';
   $('fieldName').focus();
 };
 
 $('fieldList').onclick = function (e) {
   const id = e.target.getAttribute('data-remove');
-  if (id) update(function (s) { removeField(s, id); });
+  if (id) update('removeField', { id: id });
 };
 
 $('planHours').oninput = function () { render(true); };
@@ -303,13 +318,25 @@ $('lang').onchange = function () { localStorage.setItem('resteasy-lang', $('lang
 
 // ---------- start ----------
 
-onStateChange(function (s) { state = s; checkLogs(); render(true); });
-
-setInterval(function () {
-  state = loadState();
-  if (tick(state, Date.now())) saveState(state);
+function onFreshState(s) {
+  state = s;
+  setNetError(null);
   checkLogs();
+  render(false);
+}
+
+watch(onFreshState, setNetError);
+
+// Every second: redraw the timer, and tell the server when a field's time is up.
+setInterval(function () {
+  const s = state;
+  if (s.motorRunning && !s.waitingMove && currentField(s) &&
+      remainingSec(s, serverNow()) <= 0 && !tickPending) {
+    tickPending = true;
+    update('tick').finally(function () { tickPending = false; });
+  }
   render(false);
 }, 1000);
 
-render(true);
+setNetError(null);
+getState().then(function (s) { onFreshState(s); render(true); }, setNetError);

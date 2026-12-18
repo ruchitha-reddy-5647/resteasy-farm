@@ -2,6 +2,22 @@
 // Plain functions that change one "state" object. No screen code here,
 // so the same rules can later run inside AWS Lambda unchanged.
 
+function emptyState() {
+  return {
+    power: false,
+    powerChangedAt: null,
+    detectorSeenAt: null,
+    motorRunning: false,
+    runStartedAt: null,
+    currentIdx: 0,
+    nextIdx: 0,
+    waitingMove: false,
+    fields: [],
+    log: [],
+    logSeq: 0
+  };
+}
+
 function currentField(s) {
   return s.fields[s.currentIdx] || null;
 }
@@ -131,4 +147,31 @@ function resetNight(s) {
   s.waitingMove = false;
   s.motorRunning = false;
   s.runStartedAt = null;
+}
+
+// Every change the pages can ask for. Used by the browser in test mode
+// and by AWS Lambda when online, so both follow exactly the same rules.
+const ACTIONS = {
+  power: function (s, now, a) { s.detectorSeenAt = now; applyPower(s, !!a.on, now); },
+  testPower: function (s, now, a) { applyPower(s, !!a.on, now); },
+  startMotor: function (s, now) { startMotor(s, now); },
+  stopMotor: function (s, now) { stopMotor(s, now); },
+  movedWater: function (s, now) { movedWater(s, now); },
+  tick: function () { /* runAction already ticks */ },
+  resetNight: function (s) { resetNight(s); },
+  addField: function (s, now, a) {
+    const name = String(a.name || '').trim().slice(0, 30);
+    const minutes = Number(a.minutes);
+    if (name && minutes > 0 && minutes <= 1440 && s.fields.length < 30) addField(s, name, minutes);
+  },
+  removeField: function (s, now, a) { removeField(s, String(a.id)); }
+};
+
+// Bring the timers up to date, then apply one action. Returns false if unknown.
+function runAction(s, name, args, now) {
+  const fn = ACTIONS[name];
+  if (!fn) return false;
+  tick(s, now);
+  fn(s, now, args || {});
+  return true;
 }

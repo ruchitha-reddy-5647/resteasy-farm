@@ -1,41 +1,68 @@
 // RestEasy Farm - where the state is kept.
-// For now it lives in this browser (localStorage), so the farmer page and the
-// detector page work as two tabs on one computer. Later this file talks to AWS.
+// Online: talks to AWS Lambda (address in js/config.js).
+// Test mode (no address): keeps everything in this browser.
 
+const CONFIG = window.RESTEASY_CONFIG || {};
+const API_URL = (CONFIG.apiUrl || '').trim();
+const ONLINE = API_URL !== '';
+// Each farm has its own code. Open the page with ?farm=yourcode to choose another.
+const FARM_ID = new URLSearchParams(location.search).get('farm') || CONFIG.farmId || 'my-farm';
 const STORE_KEY = 'resteasy-farm-v1';
 
-function emptyState() {
-  return {
-    power: false,
-    powerChangedAt: null,
-    detectorSeenAt: null,
-    motorRunning: false,
-    runStartedAt: null,
-    currentIdx: 0,
-    nextIdx: 0,
-    waitingMove: false,
-    fields: [],
-    log: [],
-    logSeq: 0
-  };
+let clockOffset = 0;   // AWS time minus this phone's time
+
+function serverNow() {
+  return Date.now() + clockOffset;
 }
 
-function loadState() {
+function loadLocal() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-    return Object.assign(emptyState(), saved || {});
+    return Object.assign(emptyState(), JSON.parse(localStorage.getItem(STORE_KEY)) || {});
   } catch (e) {
     return emptyState();
   }
 }
 
-function saveState(s) {
+function saveLocal(s) {
   localStorage.setItem(STORE_KEY, JSON.stringify(s));
 }
 
-// Run cb whenever another tab (e.g. the detector) changes the state.
-function onStateChange(cb) {
-  window.addEventListener('storage', function (e) {
-    if (e.key === STORE_KEY) cb(loadState());
-  });
+async function callApi(body) {
+  const url = API_URL.replace(/\/$/, '') + '/?farm=' + encodeURIComponent(FARM_ID);
+  const options = body
+    ? { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }
+    : { cache: 'no-store' };
+  const res = await fetch(url, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Server error ' + res.status);
+  clockOffset = data.now - Date.now();
+  return data.state;
+}
+
+// Read the latest state.
+async function getState() {
+  if (ONLINE) return callApi(null);
+  const s = loadLocal();
+  if (tick(s, Date.now())) saveLocal(s);
+  return s;
+}
+
+// Ask for a change, e.g. act('startMotor') or act('addField', {name, minutes}).
+async function act(name, args) {
+  if (ONLINE) return callApi(Object.assign({ action: name }, args || {}));
+  const s = loadLocal();
+  runAction(s, name, args, Date.now());
+  saveLocal(s);
+  return s;
+}
+
+// Call cb with fresh state whenever it may have changed.
+function watch(cb, onError) {
+  if (ONLINE) {
+    setInterval(function () { getState().then(cb, onError); }, 4000);
+  } else {
+    window.addEventListener('storage', function (e) {
+      if (e.key === STORE_KEY) cb(loadLocal());
+    });
+  }
 }
