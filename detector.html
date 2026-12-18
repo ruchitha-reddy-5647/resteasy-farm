@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RestEasy Farm – Detector</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>🔌 RestEasy Farm: Detector</h1>
+    <p class="tag">Keep this phone plugged in at the motor's power point</p>
+  </header>
+
+  <main>
+    <section class="card center">
+      <p id="detState" class="huge">Not started</p>
+      <p id="detInfo" class="small"></p>
+      <button id="detStart" class="big go">Start detector</button>
+    </section>
+
+    <section class="card">
+      <h2>How it works</h2>
+      <ol>
+        <li>Plug this phone's charger into the same supply as the motor.</li>
+        <li>Tap <b>Start detector</b> and leave this page open.</li>
+        <li>When charging starts, the farmer's phone says "Current has come".</li>
+      </ol>
+      <p class="small">Safety: only use a normal charger in a normal socket. Never open the motor panel.</p>
+      <p class="small">Works in Chrome or Edge. On a laptop, unplugging the laptop charger acts like a power cut.</p>
+    </section>
+  </main>
+
+  <script src="js/store.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/detector.js"></script>
+</body>
+</html>

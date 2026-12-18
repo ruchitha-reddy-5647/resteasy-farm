@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RestEasy Farm</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>🌙 RestEasy Farm</h1>
+    <p class="tag">No more cold nights waiting for current</p>
+  </header>
+
+  <main>
+    <button id="enableSound" class="banner">🔔 Tap here to turn on alarms</button>
+
+    <section class="card status">
+      <div class="pill" id="powerPill">Current: OFF</div>
+      <div class="pill" id="motorPill">Motor: stopped</div>
+      <p class="small" id="detectorInfo"></p>
+    </section>
+
+    <section class="card">
+      <h2>Now watering</h2>
+      <p id="nowField" class="field-name">—</p>
+      <p id="nowTimer" class="timer">--:--</p>
+      <div class="bar"><div id="nowBar"></div></div>
+      <p id="nowHint" class="hint"></p>
+      <div class="actions">
+        <button id="btnMotorOn" class="big go">Motor started</button>
+        <button id="btnMoved" class="big go"></button>
+        <button id="btnMotorOff" class="big stop">Motor stopped</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>My fields</h2>
+      <ol id="fieldList" class="fields"></ol>
+      <form id="addForm" class="row">
+        <input id="fieldName" placeholder="Field name, e.g. Mango side" maxlength="30" required>
+        <input id="fieldMin" type="number" min="0.5" step="0.5" value="40" required aria-label="Minutes">
+        <span>min</span>
+        <button id="btnAdd">Add</button>
+      </form>
+      <p id="lockNote" class="small"></p>
+    </section>
+
+    <section class="card">
+      <h2>Tonight's plan</h2>
+      <label>Current usually comes for
+        <input id="planHours" type="number" min="0.5" step="0.5" value="4"> hours
+      </label>
+      <ul id="planList" class="plan"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Settings</h2>
+      <label>Alarm voice
+        <select id="lang">
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <button id="btnReset" class="ghost">Start a new night</button>
+      <details>
+        <summary>Testing tools</summary>
+        <p class="small">Pretend the current came or went, without the detector phone.</p>
+        <button id="simOn">Current ON</button>
+        <button id="simOff">Current OFF</button>
+        <p class="small"><a href="detector.html" target="_blank">Open the detector page</a></p>
+      </details>
+    </section>
+  </main>
+
+  <div id="alarm" class="alarm" hidden>
+    <div class="alarm-box">
+      <p id="alarmText"></p>
+      <button id="alarmOk" class="big go">OK, I heard</button>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
